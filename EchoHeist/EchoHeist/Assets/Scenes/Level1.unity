@@ -1984,6 +1984,7 @@ MonoBehaviour:
   pointA: {fileID: 2047121969}
   pointB: {fileID: 1653397454}
   artifact: {fileID: 1794516188}
+  lastKnownMarker: {fileID: 0}
   navNodes:
   - {fileID: 1270997307}
   - {fileID: 1829913750}
@@ -1996,6 +1997,12 @@ MonoBehaviour:
   - {fileID: 2017995912}
   - {fileID: 860199024}
   - {fileID: 927887835}
+  alertSearchNodes:
+  - {fileID: 2056648468}
+  - {fileID: 811718203}
+  - {fileID: 1282758030}
+  - {fileID: 1721643964}
+  - {fileID: 1275876480}
   obstacleMask:
     serializedVersion: 2
     m_Bits: 8
@@ -2011,6 +2018,7 @@ MonoBehaviour:
   alertCheckDuration: 1
   alertLookTurnSpeed: 360
   artifactReactionDuration: 0.35
+  artifactResponse: 0
 --- !u!114 &1101123098
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -3886,7 +3894,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!212 &1905801533
 SpriteRenderer:
   serializedVersion: 3

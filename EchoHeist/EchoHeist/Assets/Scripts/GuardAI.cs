@@ -11,6 +11,12 @@ public class GuardAI : MonoBehaviour
         Search
     }
 
+    private enum ArtifactResponse
+    {
+        InvestigateArtifact,
+        StartLocalAlertSearch
+    }
+
     // =========================================================
     // REFERENCES
     // =========================================================
@@ -30,7 +36,12 @@ public class GuardAI : MonoBehaviour
     // =========================================================
 
     [Header("Navigation")]
+    [Tooltip("Full navigation graph used by A* for patrol routing, chase, shared-memory search, and artifact investigation.")]
     [SerializeField] private NavNode[] navNodes;
+
+    [Tooltip("Only the nodes this guard should repeatedly sweep during AlertSearch. If empty, Nav Nodes are used for backward compatibility.")]
+    [SerializeField] private NavNode[] alertSearchNodes;
+
     [SerializeField] private LayerMask obstacleMask;
 
     [SerializeField] private float nodeReachDistance = 0.15f;
@@ -70,6 +81,11 @@ public class GuardAI : MonoBehaviour
     // Small pause after theft so guard visibly snaps attention
     // toward the artifact before path movement begins.
     [SerializeField] private float artifactReactionDuration = 0.35f;
+
+    [Header("Artifact Theft Response")]
+    [Tooltip("InvestigateArtifact: go to the stolen artifact first. StartLocalAlertSearch: immediately sweep this guard's assigned Alert Search Nodes.")]
+    [SerializeField] private ArtifactResponse artifactResponse =
+        ArtifactResponse.InvestigateArtifact;
 
     // =========================================================
     // STATE
@@ -192,7 +208,7 @@ public class GuardAI : MonoBehaviour
             }
             else
             {
-                BeginArtifactInvestigation();
+                BeginConfiguredArtifactResponse();
             }
         }
 
@@ -241,12 +257,7 @@ public class GuardAI : MonoBehaviour
         // normal A/B patrol permanently ends.
         if (gameManager.HasArtifact)
         {
-            StartAlertSweepFromFirstNode();
-
-            ChangeState(
-                GuardState.AlertSearch
-            );
-
+            BeginConfiguredArtifactResponse();
             return;
         }
 
@@ -292,6 +303,41 @@ public class GuardAI : MonoBehaviour
 
             ClearPath();
         }
+    }
+
+    // =========================================================
+    // ARTIFACT THEFT RESPONSE
+    // =========================================================
+
+    private void BeginConfiguredArtifactResponse()
+    {
+        if (artifactResponse ==
+            ArtifactResponse.InvestigateArtifact)
+        {
+            BeginArtifactInvestigation();
+        }
+        else
+        {
+            BeginLocalAlertSearch();
+        }
+    }
+
+    private void BeginLocalAlertSearch()
+    {
+        investigatingArtifact = false;
+        checkingAlertPoint = false;
+        alertCheckTimer = 0f;
+
+        ChangeState(
+            GuardState.AlertSearch
+        );
+
+        StartAlertSweepFromFirstNode();
+
+        Debug.Log(
+            name +
+            " STARTING LOCAL ALERT SEARCH AFTER ARTIFACT THEFT"
+        );
     }
 
     // =========================================================
@@ -364,7 +410,7 @@ public class GuardAI : MonoBehaviour
 
         // =====================================================
         // PHASE 1:
-        // CHECK THE STOLEN ARTIFACT LOCATION
+        // OPTIONAL ARTIFACT INVESTIGATION
         // =====================================================
 
         if (investigatingArtifact)
@@ -375,11 +421,14 @@ public class GuardAI : MonoBehaviour
 
         // =====================================================
         // PHASE 2:
-        // SYSTEMATIC NODE SWEEP
+        // SYSTEMATIC LOCAL NODE SWEEP
         // =====================================================
 
-        if (navNodes == null ||
-            navNodes.Length == 0)
+        NavNode[] searchNodes =
+            GetAlertSearchNodes();
+
+        if (searchNodes == null ||
+            searchNodes.Length == 0)
         {
             return;
         }
@@ -405,13 +454,13 @@ public class GuardAI : MonoBehaviour
         }
 
         if (alertSearchNodeIndex < 0 ||
-            alertSearchNodeIndex >= navNodes.Length)
+            alertSearchNodeIndex >= searchNodes.Length)
         {
             alertSearchNodeIndex = 0;
         }
 
         NavNode targetNode =
-            navNodes[alertSearchNodeIndex];
+            searchNodes[alertSearchNodeIndex];
 
         if (targetNode == null)
         {
@@ -430,7 +479,8 @@ public class GuardAI : MonoBehaviour
             StartLocationCheck();
 
             Debug.Log(
-                "GUARD CHECKING NODE: " +
+                name +
+                " CHECKING LOCAL ALERT NODE: " +
                 targetNode.name
             );
         }
@@ -522,8 +572,11 @@ public class GuardAI : MonoBehaviour
 
     private void StartAlertSweepFromFirstNode()
     {
-        if (navNodes == null ||
-            navNodes.Length == 0)
+        NavNode[] searchNodes =
+            GetAlertSearchNodes();
+
+        if (searchNodes == null ||
+            searchNodes.Length == 0)
         {
             return;
         }
@@ -546,17 +599,20 @@ public class GuardAI : MonoBehaviour
         investigatingArtifact = false;
         checkingAlertPoint = false;
 
-        if (navNodes == null ||
-            navNodes.Length == 0)
+        NavNode[] searchNodes =
+            GetAlertSearchNodes();
+
+        if (searchNodes == null ||
+            searchNodes.Length == 0)
         {
             return;
         }
 
         /*
-         * Find which search node is closest to where
-         * the player disappeared.
+         * Find which LOCAL alert-search node is closest
+         * to where the player disappeared.
          *
-         * That area has effectively just been searched.
+         * That local area has effectively just been searched.
          */
         int lastCheckedNodeIndex =
             FindClosestNavNodeIndexToPosition(
@@ -564,24 +620,14 @@ public class GuardAI : MonoBehaviour
             );
 
         /*
-         * Continue from the NEXT node in the Inspector
-         * search order.
-         *
-         * Example:
-         *
-         * Array:
-         * N1, N4, N5, N10, ..., N2
-         *
-         * Player disappears near N1:
-         *
-         * N1 has effectively been checked,
-         * so next target becomes N4.
+         * Continue from the NEXT node in this guard's
+         * Alert Search Nodes Inspector order.
          */
         alertSearchNodeIndex =
             lastCheckedNodeIndex + 1;
 
         if (alertSearchNodeIndex >=
-            navNodes.Length)
+            searchNodes.Length)
         {
             alertSearchNodeIndex = 0;
         }
@@ -594,11 +640,12 @@ public class GuardAI : MonoBehaviour
             GuardState.AlertSearch
         );
 
-        if (navNodes[alertSearchNodeIndex] != null)
+        if (searchNodes[alertSearchNodeIndex] != null)
         {
             Debug.Log(
-                "RESUMING ALERT SEARCH AT: " +
-                navNodes[alertSearchNodeIndex].name
+                name +
+                " RESUMING LOCAL ALERT SEARCH AT: " +
+                searchNodes[alertSearchNodeIndex].name
             );
         }
     }
@@ -641,35 +688,19 @@ public class GuardAI : MonoBehaviour
 
     private void MoveToNextAlertNode()
     {
-        if (navNodes == null ||
-            navNodes.Length == 0)
+        NavNode[] searchNodes =
+            GetAlertSearchNodes();
+
+        if (searchNodes == null ||
+            searchNodes.Length == 0)
         {
             return;
         }
 
-        /*
-         * Search follows the exact Inspector array order.
-         *
-         * With your current setup:
-         *
-         * N1
-         * N4
-         * N5
-         * N10
-         * N9
-         * N11
-         * N7
-         * N6
-         * N8
-         * N3
-         * N2
-         * then back to N1.
-         */
-
         alertSearchNodeIndex++;
 
         if (alertSearchNodeIndex >=
-            navNodes.Length)
+            searchNodes.Length)
         {
             alertSearchNodeIndex = 0;
         }
@@ -684,8 +715,11 @@ public class GuardAI : MonoBehaviour
     private int FindClosestNavNodeIndexToPosition(
         Vector2 position)
     {
-        if (navNodes == null ||
-            navNodes.Length == 0)
+        NavNode[] searchNodes =
+            GetAlertSearchNodes();
+
+        if (searchNodes == null ||
+            searchNodes.Length == 0)
         {
             return 0;
         }
@@ -696,10 +730,10 @@ public class GuardAI : MonoBehaviour
             float.PositiveInfinity;
 
         for (int i = 0;
-             i < navNodes.Length;
+             i < searchNodes.Length;
              i++)
         {
-            if (navNodes[i] == null)
+            if (searchNodes[i] == null)
             {
                 continue;
             }
@@ -707,7 +741,7 @@ public class GuardAI : MonoBehaviour
             float distance =
                 Vector2.Distance(
                     position,
-                    navNodes[i].Position
+                    searchNodes[i].Position
                 );
 
             if (distance <
@@ -721,6 +755,24 @@ public class GuardAI : MonoBehaviour
         }
 
         return closestIndex;
+    }
+
+    // =========================================================
+    // GET THIS GUARD'S LOCAL ALERT-SEARCH NODES
+    // =========================================================
+
+    private NavNode[] GetAlertSearchNodes()
+    {
+        // Backward compatibility:
+        // Level 1 / Level 2 can leave Alert Search Nodes empty
+        // and continue using their existing Nav Nodes array.
+        if (alertSearchNodes != null &&
+            alertSearchNodes.Length > 0)
+        {
+            return alertSearchNodes;
+        }
+
+        return navNodes;
     }
 
     // =========================================================

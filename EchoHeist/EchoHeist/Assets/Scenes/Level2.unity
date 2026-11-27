@@ -2694,6 +2694,11 @@ MonoBehaviour:
   - {fileID: 860199024}
   - {fileID: 927887835}
   - {fileID: 631436934}
+  alertSearchNodes:
+  - {fileID: 2017995912}
+  - {fileID: 1721643964}
+  - {fileID: 1351258286}
+  - {fileID: 811718203}
   obstacleMask:
     serializedVersion: 2
     m_Bits: 8
@@ -2703,12 +2708,13 @@ MonoBehaviour:
   patrolSpeed: 2.5
   chaseSpeed: 4
   arriveDistance: 0.1
-  searchDuration: 3
+  searchDuration: 2
   searchArrivalDistance: 0.3
   alertSearchSpeed: 5
   alertCheckDuration: 1
   alertLookTurnSpeed: 360
   artifactReactionDuration: 0.35
+  artifactResponse: 0
 --- !u!58 &1011747373
 CircleCollider2D:
   m_ObjectHideFlags: 0
@@ -3150,6 +3156,11 @@ MonoBehaviour:
   - {fileID: 860199024}
   - {fileID: 927887835}
   - {fileID: 811718203}
+  alertSearchNodes:
+  - {fileID: 1275876480}
+  - {fileID: 631436934}
+  - {fileID: 2056648468}
+  - {fileID: 1282758030}
   obstacleMask:
     serializedVersion: 2
     m_Bits: 8
@@ -3159,12 +3170,13 @@ MonoBehaviour:
   patrolSpeed: 2.5
   chaseSpeed: 4
   arriveDistance: 0.1
-  searchDuration: 3
+  searchDuration: 2
   searchArrivalDistance: 0.3
   alertSearchSpeed: 5
   alertCheckDuration: 1
   alertLookTurnSpeed: 360
   artifactReactionDuration: 0.35
+  artifactResponse: 1
 --- !u!114 &1101123098
 MonoBehaviour:
   m_ObjectHideFlags: 0
