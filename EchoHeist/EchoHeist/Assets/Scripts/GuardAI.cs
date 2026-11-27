@@ -21,6 +21,7 @@ public class GuardAI : MonoBehaviour
     [SerializeField] private Transform pointA;
     [SerializeField] private Transform pointB;
     [SerializeField] private Transform artifact;
+    [SerializeField] private Transform lastKnownMarker;
 
     private GameManager gameManager;
 
@@ -183,10 +184,7 @@ public class GuardAI : MonoBehaviour
              */
             if (guardVision.CanSeePlayer)
             {
-                lastKnownPlayerPosition =
-                    player.position;
-
-                HasSeenPlayer = true;
+                RecordPlayerSeen();
 
                 ChangeState(
                     GuardState.Chase
@@ -230,10 +228,7 @@ public class GuardAI : MonoBehaviour
     {
         if (guardVision.CanSeePlayer)
         {
-            lastKnownPlayerPosition =
-                player.position;
-
-            HasSeenPlayer = true;
+            RecordPlayerSeen();
 
             ChangeState(
                 GuardState.Chase
@@ -242,8 +237,8 @@ public class GuardAI : MonoBehaviour
             return;
         }
 
-        // Safety fallback:
-        // once artifact is gone, never return to relaxed A/B patrol.
+        // Once artifact is stolen,
+        // normal A/B patrol permanently ends.
         if (gameManager.HasArtifact)
         {
             StartAlertSweepFromFirstNode();
@@ -255,11 +250,38 @@ public class GuardAI : MonoBehaviour
             return;
         }
 
-        bool reachedTarget =
-            MoveUsingPath(
+        bool reachedTarget;
+
+        // During normal patrol, move directly between
+        // this guard's own Point A and Point B whenever
+        // there is a clear path.
+        if (HasClearMovementPath(
+                transform.position,
+                currentPatrolTarget.position))
+        {
+            ClearPath();
+
+            MoveDirect(
                 currentPatrolTarget.position,
                 patrolSpeed
             );
+
+            reachedTarget =
+                Vector2.Distance(
+                    transform.position,
+                    currentPatrolTarget.position
+                ) <= arriveDistance;
+        }
+        else
+        {
+            // Only use A* if a wall actually blocks
+            // the route between patrol points.
+            reachedTarget =
+                MoveUsingPath(
+                    currentPatrolTarget.position,
+                    patrolSpeed
+                );
+        }
 
         if (reachedTarget)
         {
@@ -329,10 +351,7 @@ public class GuardAI : MonoBehaviour
         // Player becomes visible during any alert-search phase.
         if (guardVision.CanSeePlayer)
         {
-            lastKnownPlayerPosition =
-                player.position;
-
-            HasSeenPlayer = true;
+            RecordPlayerSeen();
 
             checkingAlertPoint = false;
 
@@ -705,6 +724,99 @@ public class GuardAI : MonoBehaviour
     }
 
     // =========================================================
+    // RECORD PLAYER LAST-KNOWN POSITION
+    // =========================================================
+
+    private void RecordPlayerSeen()
+    {
+        lastKnownPlayerPosition =
+            player.position;
+
+        HasSeenPlayer = true;
+
+        // Both guards can point to the same marker.
+        // Whichever guard sees the player most recently
+        // updates the shared visual last-known position.
+        if (lastKnownMarker != null)
+        {
+            Vector3 markerPosition =
+                lastKnownMarker.position;
+
+            markerPosition.x =
+                lastKnownPlayerPosition.x;
+
+            markerPosition.y =
+                lastKnownPlayerPosition.y;
+
+            lastKnownMarker.position =
+                markerPosition;
+
+            if (!lastKnownMarker.gameObject.activeSelf)
+            {
+                lastKnownMarker.gameObject.SetActive(true);
+            }
+        }
+
+        // Share the directly observed player position
+        // with every other guard through SecurityNetwork.
+        if (SecurityNetwork.Instance != null)
+        {
+            SecurityNetwork.Instance.ReportPlayerSeen(
+                lastKnownPlayerPosition,
+                this
+            );
+        }
+    }
+
+    // =========================================================
+    // RECEIVE SHARED MEMORY FROM ANOTHER GUARD
+    // =========================================================
+
+    public void ReceiveSharedAlert(
+        Vector2 reportedPosition)
+    {
+        // If this guard can directly see the player,
+        // its own vision is more reliable than a report.
+        if (guardVision != null &&
+            guardVision.CanSeePlayer)
+        {
+            return;
+        }
+
+        lastKnownPlayerPosition =
+            reportedPosition;
+
+        HasSeenPlayer = true;
+
+        // Shared player information becomes more important
+        // than investigating the artifact or checking a node.
+        investigatingArtifact = false;
+        checkingAlertPoint = false;
+
+        ClearPath();
+
+        // Reuse the existing Search state.
+        // Search already supports direct movement and A*.
+        if (currentState == GuardState.Search)
+        {
+            searchTimer =
+                searchDuration;
+        }
+        else
+        {
+            ChangeState(
+                GuardState.Search
+            );
+        }
+
+        Debug.Log(
+            name +
+            " RECEIVED SHARED PLAYER POSITION: " +
+            reportedPosition
+        );
+    }
+
+    // =========================================================
     // CHASE
     // =========================================================
 
@@ -720,10 +832,7 @@ public class GuardAI : MonoBehaviour
         }
 
         // Remember latest visible position.
-        lastKnownPlayerPosition =
-            player.position;
-
-        HasSeenPlayer = true;
+        RecordPlayerSeen();
 
         // Direct chase if no wall blocks movement.
         if (HasClearMovementPath(
@@ -757,10 +866,7 @@ public class GuardAI : MonoBehaviour
         // Player reappears.
         if (guardVision.CanSeePlayer)
         {
-            lastKnownPlayerPosition =
-                player.position;
-
-            HasSeenPlayer = true;
+            RecordPlayerSeen();
 
             ChangeState(
                 GuardState.Chase
