@@ -15,6 +15,12 @@ public class PlayerInteraction : MonoBehaviour
         {
             gameManager.CollectArtifact();
 
+            if (AudioManager.Instance != null)
+            {
+                AudioManager.Instance.PlayArtifactCollect();
+                AudioManager.Instance.StartArtifactSiren();
+            }
+
             Destroy(other.gameObject);
         }
 

@@ -874,6 +874,11 @@ public class GuardAI : MonoBehaviour
 
     private void Chase()
     {
+        if (currentState != GuardState.Chase)
+        {
+            currentState = GuardState.Chase;
+            AudioManager.Instance?.PlayGuardDetect();
+        }
         if (!guardVision.CanSeePlayer)
         {
             ChangeState(

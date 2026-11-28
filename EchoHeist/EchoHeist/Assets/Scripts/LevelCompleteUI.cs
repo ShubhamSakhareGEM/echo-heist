@@ -97,6 +97,7 @@ public class LevelCompleteUI : MonoBehaviour
 
     private void GoToNextLevel()
     {
+        AudioManager.Instance?.PlayButtonClick();
         Time.timeScale = 1f;
 
         if (isFinalLevel)
@@ -119,6 +120,7 @@ public class LevelCompleteUI : MonoBehaviour
 
     private void RetryLevel()
     {
+        AudioManager.Instance?.PlayButtonClick();
         Time.timeScale = 1f;
 
         SceneManager.LoadScene(
@@ -128,6 +130,7 @@ public class LevelCompleteUI : MonoBehaviour
 
     private void GoToMainMenu()
     {
+        AudioManager.Instance?.PlayButtonClick();
         Time.timeScale = 1f;
 
         SceneManager.LoadScene(

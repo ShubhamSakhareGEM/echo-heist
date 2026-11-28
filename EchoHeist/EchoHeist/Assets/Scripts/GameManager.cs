@@ -17,9 +17,14 @@ public class GameManager : MonoBehaviour
     private void Update()
     {
         // Keep R as a restart shortcut after win or loss.
-        if (GameEnded && Input.GetKeyDown(KeyCode.R))
+        if (Input.GetKeyDown(KeyCode.R))
         {
             RestartGame();
+        }
+
+        if (Input.GetKeyDown(KeyCode.M))
+        {
+            GoToMainMenu();
         }
     }
 
@@ -43,6 +48,9 @@ public class GameManager : MonoBehaviour
         if (HasArtifact)
         {
             GameEnded = true;
+
+            AudioManager.Instance?.StopArtifactSiren();
+            AudioManager.Instance?.PlayLevelComplete();
 
             objectiveText.text = "LEVEL COMPLETE";
 
@@ -77,8 +85,11 @@ public class GameManager : MonoBehaviour
 
         GameEnded = true;
 
+        AudioManager.Instance?.StopArtifactSiren();
+        AudioManager.Instance?.PlayMissionFailed();
+
         objectiveText.text =
-            "MISSION FAILED\nPress R to Restart";
+            "MISSION FAILED\nPress R to Restart\nPress M for Main Menu";
 
         Debug.Log("MISSION FAILED");
     }
@@ -87,10 +98,22 @@ public class GameManager : MonoBehaviour
     {
         // Important because LevelCompleteUI pauses the game
         // with Time.timeScale = 0 after a successful level.
+        AudioManager.Instance?.PlayButtonClick();
         Time.timeScale = 1f;
 
         SceneManager.LoadScene(
             SceneManager.GetActiveScene().buildIndex
         );
+    }
+
+    private void GoToMainMenu()
+    {
+        AudioManager.Instance?.PlayButtonClick();
+
+        Time.timeScale = 1f;
+
+        AudioManager.Instance?.StopArtifactSiren();
+
+        SceneManager.LoadScene("MainMenu");
     }
 }
