@@ -16,6 +16,7 @@ public class GameManager : MonoBehaviour
 
     private void Update()
     {
+        // Keep R as a restart shortcut after win or loss.
         if (GameEnded && Input.GetKeyDown(KeyCode.R))
         {
             RestartGame();
@@ -43,10 +44,22 @@ public class GameManager : MonoBehaviour
         {
             GameEnded = true;
 
-            objectiveText.text =
-                "MISSION SUCCESS\nPress R to Restart";
+            objectiveText.text = "LEVEL COMPLETE";
 
             Debug.Log("MISSION SUCCESS");
+
+            // Show the reusable level-complete menu:
+            // Next Level / Try Again / Main Menu.
+            if (LevelCompleteUI.Instance != null)
+            {
+                LevelCompleteUI.Instance.ShowLevelComplete();
+            }
+            else
+            {
+                Debug.LogWarning(
+                    "LevelCompleteUI was not found in this scene."
+                );
+            }
         }
         else
         {
@@ -72,6 +85,10 @@ public class GameManager : MonoBehaviour
 
     private void RestartGame()
     {
+        // Important because LevelCompleteUI pauses the game
+        // with Time.timeScale = 0 after a successful level.
+        Time.timeScale = 1f;
+
         SceneManager.LoadScene(
             SceneManager.GetActiveScene().buildIndex
         );
